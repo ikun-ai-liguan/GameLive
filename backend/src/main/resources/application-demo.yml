@@ -1,0 +1,58 @@
+# 演示专用配置：H2 内存数据库，无需安装 MySQL，直接用 mvn 启动即可
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+
+spring:
+  application:
+    name: gamelive-backend
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:gamelive;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;NON_KEYWORDS=USER,VALUE,KEY;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema-demo.sql
+      data-locations:
+  data:
+    redis:
+      repositories:
+        enabled: false
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+gamelive:
+  rtmp:
+    push-prefix: ${RTMP_PUSH_PREFIX:rtmp://localhost:1935/live/}
+    flv-prefix: ${FLV_PREFIX:http://localhost:8081/live/}
+  jwt:
+    secret: ${JWT_SECRET:gamelive-local-development-secret-key-change-me}
+    expire-hours: 24
+  cors:
+    allowed-origins: '*'
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.gamelive: info
