@@ -5,7 +5,10 @@
         <h1>发现精彩直播</h1>
         <p>游戏、娱乐、才艺，随时开播随时看</p>
       </div>
-      <el-button type="primary" @click="router.push('/ranking')">查看排行榜</el-button>
+      <div class="hero-actions">
+        <el-button @click="openQr">手机扫码观看</el-button>
+        <el-button type="primary" @click="router.push('/ranking')">查看排行榜</el-button>
+      </div>
     </div>
 
     <div class="toolbar">
@@ -71,15 +74,58 @@
         @current-change="loadRooms"
       />
     </div>
+
+    <el-dialog v-model="qrVisible" title="手机扫码观看" width="440px" align-center>
+      <div class="qr-box">
+        <img v-if="qrDataUrl" :src="qrDataUrl" alt="手机观看二维码" />
+        <div class="qr-url">{{ shareUrl }}</div>
+        <el-button size="small" @click="copyUrl">复制地址</el-button>
+      </div>
+      <el-alert
+        type="success"
+        :closable="false"
+        show-icon
+        title="手机连上同一个宿舍 WiFi 后扫码即可打开，无需在设置页修改服务器地址"
+      />
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import QRCode from 'qrcode'
 import { listRooms, listCategories } from '@/api/live'
+import { getShareUrl } from '@/config'
 
 const router = useRouter()
+const qrVisible = ref(false)
+const qrDataUrl = ref('')
+const shareUrl = ref('')
+
+const openQr = async () => {
+  shareUrl.value = getShareUrl()
+  qrVisible.value = true
+  try {
+    qrDataUrl.value = await QRCode.toDataURL(shareUrl.value, {
+      width: 240,
+      margin: 2,
+      color: { dark: '#1f2937', light: '#ffffff' }
+    })
+  } catch (error) {
+    qrDataUrl.value = ''
+  }
+}
+
+const copyUrl = async () => {
+  try {
+    await navigator.clipboard.writeText(shareUrl.value)
+    ElMessage.success('地址已复制')
+  } catch (error) {
+    ElMessage.warning('请手动复制上方地址')
+  }
+}
 const allRooms = ref([])
 const rooms = ref([])
 const categories = ref([])
@@ -148,7 +194,11 @@ onMounted(() => {
 .hero { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; margin-bottom: 18px; border-radius: 12px; background: linear-gradient(120deg, #1f3a5f, #2b6cb0); color: #fff; }
 .hero h1 { margin: 0; font-size: 22px; }
 .hero p { margin: 6px 0 0; opacity: .85; font-size: 13px; }
-.hero .el-button { flex-shrink: 0; }
+.hero-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.hero-actions .el-button { flex-shrink: 0; }
+.qr-box { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 14px; }
+.qr-box img { width: 220px; height: 220px; border: 1px solid #e8ecf1; border-radius: 8px; }
+.qr-url { font-family: monospace; font-size: 13px; color: #2b6cb0; word-break: break-all; text-align: center; }
 .toolbar { margin-bottom: 18px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
@@ -165,9 +215,11 @@ onMounted(() => {
 .room-meta { margin-top: 4px; font-size: 12px; color: #909399; }
 .pager { display: flex; justify-content: center; margin-top: 18px; }
 @media (max-width: 768px) {
-  .hero { padding: 14px 16px; }
+  .hero { padding: 14px 16px; flex-wrap: wrap; }
   .hero h1 { font-size: 18px; }
   .hero p { font-size: 12px; }
+  .hero-actions { width: 100%; }
+  .hero-actions .el-button { flex: 1; }
   .search-row { max-width: none; }
 }
 </style>

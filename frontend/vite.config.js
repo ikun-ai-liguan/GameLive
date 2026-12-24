@@ -10,6 +10,8 @@ export default defineConfig({
     }
   },
   server: {
+    // 监听所有网卡，手机在同一 WiFi 下可直接访问电脑局域网 IP
+    host: '0.0.0.0',
     port: 5173,
     proxy: {
       // 后端 REST 接口

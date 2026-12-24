@@ -2,8 +2,9 @@ import { reactive } from 'vue'
 
 /**
  * 运行时服务端配置。
- * 优先级：localStorage 覆盖 > public/app-config.json > 内置默认值。
- * 手机 App 无需重新打包，只要在「设置」页修改并保存即可切换服务器。
+ * 优先级：localStorage 手动覆盖 > 局域网自动推导 > public/app-config.json > 内置默认值。
+ * 手机通过宿舍 WiFi 打开电脑 IP 时，自动把地址里的 localhost 替换成当前主机，
+ * 无需在「设置」页手动填写局域网 IP；如需指定其它服务器仍可手动覆盖。
  */
 export const STORAGE_KEY = 'gamelive_server_config'
 
@@ -35,6 +36,29 @@ const normalize = (raw) => {
   return result
 }
 
+const isLocalHost = (host) =>
+  !host || host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
+
+/** 手机/局域网访问时按当前主机名自动推导服务端地址，实现零配置演示 */
+export const deriveLanConfig = () => {
+  if (typeof window === 'undefined') return {}
+  const host = window.location.hostname
+  if (isLocalHost(host)) return {}
+  const replaceHost = (url) => String(url).replace('localhost', host)
+  return {
+    apiBaseUrl: replaceHost(DEFAULT_CONFIG.apiBaseUrl),
+    wsBaseUrl: replaceHost(DEFAULT_CONFIG.wsBaseUrl),
+    flvPrefix: replaceHost(DEFAULT_CONFIG.flvPrefix),
+    rtmpPrefix: replaceHost(DEFAULT_CONFIG.rtmpPrefix)
+  }
+}
+
+/** 当前页面的分享地址，用于生成手机扫码二维码 */
+export const getShareUrl = () => {
+  if (typeof window === 'undefined') return ''
+  return window.location.origin + '/'
+}
+
 const readOverride = () => {
   try {
     return normalize(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'))
@@ -64,7 +88,7 @@ export const loadConfig = async () => {
   } catch (error) {
     fileConfig = {}
   }
-  Object.assign(serverConfig, DEFAULT_CONFIG, fileConfig, readOverride())
+  Object.assign(serverConfig, DEFAULT_CONFIG, fileConfig, deriveLanConfig(), readOverride())
   loaded = true
   return serverConfig
 }
@@ -81,7 +105,7 @@ export const saveServerConfig = (config = {}) => {
 /** 恢复为 app-config.json（或内置默认）里的地址 */
 export const resetServerConfig = () => {
   localStorage.removeItem(STORAGE_KEY)
-  Object.assign(serverConfig, DEFAULT_CONFIG, fileConfig)
+  Object.assign(serverConfig, DEFAULT_CONFIG, fileConfig, deriveLanConfig())
   loaded = true
   return { ...serverConfig }
 }

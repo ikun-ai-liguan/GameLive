@@ -5,10 +5,15 @@
       <el-col :xs="24" :lg="17">
         <el-card>
           <div class="player-wrap">
-            <video ref="videoRef" class="player" controls autoplay playsinline muted></video>
-            <div v-if="!playing" class="player-placeholder">
+            <video ref="videoRef" class="player" :class="{ hidden: demoStage }" controls autoplay playsinline muted></video>
+            <canvas v-show="demoStage" ref="demoCanvasRef" class="demo-canvas"></canvas>
+            <div v-if="demoStage" class="demo-badge">
+              <span class="live-dot"></span> 演示画面 · 无需 OBS 推流
+              <el-button size="small" text @click="setupPlayer">重连直播流</el-button>
+            </div>
+            <div v-if="!playing && !demoStage" class="player-placeholder">
               <el-icon><VideoCamera /></el-icon>
-              <span>暂无直播流（主播开播后自动播放）</span>
+              <span>正在连接直播流…</span>
             </div>
           </div>
           <div class="room-head">
@@ -120,9 +125,19 @@ const reporting = ref(false)
 
 const videoRef = ref(null)
 const danmuListRef = ref(null)
+const demoCanvasRef = ref(null)
+const demoStage = ref(false)
 let player = null
 let ws = null
 let reconnectTimer = null
+let demoTimer = null
+let demoRaf = null
+let demoStart = 0
+const onVideoCanPlay = () => {
+  playing.value = true
+  demoStage.value = false
+  stopDemoStage()
+}
 
 const loadRoom = async () => {
   loading.value = true
@@ -157,20 +172,160 @@ const loadLiked = async () => {
   }
 }
 
-/** 优先播放 RTMP 对应的 HTTP-FLV 流；无直播流时回退到回放地址 */
-const setupPlayer = () => {
+/** 停止演示画布动画 */
+const stopDemoStage = () => {
+  if (demoTimer) { clearTimeout(demoTimer); demoTimer = null }
+  if (demoRaf) { cancelAnimationFrame(demoRaf); demoRaf = null }
+}
+
+/** 销毁真实流播放器 */
+const destroyPlayer = () => {
   if (player) {
     try { player.destroy() } catch (e) { /* ignore */ }
     player = null
   }
+  if (videoRef.value) videoRef.value.removeEventListener('canplay', onVideoCanPlay)
+}
+
+/** 无真实直播流时自动播放内置演示画面，保证作业演示始终有画面 */
+const fallbackToDemoStage = () => {
+  if (playing.value) return
+  destroyPlayer()
+  startDemoStage()
+}
+
+const startDemoStage = () => {
+  stopDemoStage()
+  demoStage.value = true
+  demoStart = Date.now()
+  nextTick(drawDemoFrame)
+}
+
+const drawDemoFrame = () => {
+  const canvas = demoCanvasRef.value
+  if (!canvas || !demoStage.value) return
+  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  const w = canvas.clientWidth || 640
+  const h = canvas.clientHeight || 360
+  const pw = Math.round(w * dpr)
+  const ph = Math.round(h * dpr)
+  if (canvas.width !== pw || canvas.height !== ph) {
+    canvas.width = pw
+    canvas.height = ph
+  }
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const t = (Date.now() - demoStart) / 1000
+  ctx.save()
+  ctx.scale(dpr, dpr)
+
+  // 深空渐变背景
+  const bg = ctx.createLinearGradient(0, 0, w, h)
+  bg.addColorStop(0, '#0b1026')
+  bg.addColorStop(0.55, '#131a3a')
+  bg.addColorStop(1, '#1b1033')
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, w, h)
+
+  // 霓虹地平线网格
+  const horizon = h * 0.56
+  ctx.strokeStyle = 'rgba(79, 172, 254, 0.22)'
+  ctx.lineWidth = 1
+  for (let i = 0; i < 9; i++) {
+    const y = horizon + Math.pow(i / 8, 1.7) * (h - horizon)
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke()
+  }
+  for (let i = -8; i <= 8; i++) {
+    ctx.beginPath()
+    ctx.moveTo(w / 2 + i * 16, horizon)
+    ctx.lineTo(w / 2 + i * (w / 8), h)
+    ctx.stroke()
+  }
+
+  // 飘动光球
+  for (let i = 0; i < 18; i++) {
+    const x = ((i * 97 + t * (16 + (i % 5) * 9)) % (w + 60)) - 30
+    const y = ((i * 53 + Math.sin(t * 0.8 + i) * 24) % horizon)
+    const r = 2 + (i % 4)
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 114, 169, 0.65)' : 'rgba(97, 218, 251, 0.55)'
+    ctx.fill()
+  }
+
+  // 中央游戏风 HUD 卡片
+  const cardW = Math.min(w * 0.62, 380)
+  const cardH = Math.min(h * 0.34, 124)
+  const cx = (w - cardW) / 2
+  const cy = (h - cardH) / 2 - 12
+  ctx.fillStyle = 'rgba(10, 16, 38, 0.72)'
+  ctx.fillRect(cx, cy, cardW, cardH)
+  ctx.strokeStyle = 'rgba(97, 218, 251, 0.55)'
+  ctx.lineWidth = 1.5
+  ctx.strokeRect(cx, cy, cardW, cardH)
+
+  ctx.fillStyle = '#e6f4ff'
+  ctx.font = `bold ${Math.max(16, Math.min(26, w * 0.04))}px "Microsoft YaHei", sans-serif`
+  ctx.textAlign = 'center'
+  ctx.fillText(room.value.title || 'GameLive 游戏直播', w / 2, cy + cardH * 0.36)
+
+  ctx.fillStyle = '#8ecff8'
+  ctx.font = `${Math.max(11, Math.min(14, w * 0.022))}px "Microsoft YaHei", sans-serif`
+  ctx.fillText('演示模式 · 画面实时渲染中', w / 2, cy + cardH * 0.62)
+
+  // 动态血条/能量条
+  const barW = cardW * 0.72
+  const barX = (w - barW) / 2
+  const barY = cy + cardH * 0.78
+  ctx.fillStyle = 'rgba(255,255,255,0.14)'
+  ctx.fillRect(barX, barY, barW, 7)
+  ctx.fillStyle = '#67e8a0'
+  ctx.fillRect(barX, barY, barW * (0.55 + 0.4 * Math.abs(Math.sin(t * 0.7))), 7)
+
+  // 左上角 LIVE 标识
+  ctx.fillStyle = '#f43f5e'
+  ctx.beginPath()
+  if (ctx.roundRect) ctx.roundRect(16, 14, 66, 24, 5)
+  else ctx.rect(16, 14, 66, 24)
+  ctx.fill()
+  ctx.fillStyle = '#fff'
+  ctx.font = 'bold 13px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('● LIVE', 49, 30)
+
+  // 底部滚动弹幕
+  const lines = danmuList.value.slice(-3).map((d) => `${d.nickname || '观众'}：${d.content}`)
+  const fallbackLines = ['欢迎来到 GameLive 直播间！', '主播操作太秀了 666', '点赞关注不迷路～']
+  const ticker = lines.length ? lines : fallbackLines
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
+  ctx.fillRect(0, h - 36, w, 36)
+  ctx.fillStyle = '#e2e8f0'
+  ctx.font = '12px "Microsoft YaHei", sans-serif'
+  ctx.textAlign = 'left'
+  const text = ticker.join('    |    ')
+  const offset = (t * 45) % Math.max(w + 400, text.length * 12 + w)
+  ctx.fillText(text, w - offset, h - 13)
+  ctx.fillText(text, w - offset + Math.max(w + 400, text.length * 12 + w), h - 13)
+
+  ctx.restore()
+  demoRaf = requestAnimationFrame(drawDemoFrame)
+}
+
+/** 优先播放 RTMP 对应的 HTTP-FLV 流；无流或连接失败时自动切到演示画面 */
+const setupPlayer = () => {
+  stopDemoStage()
+  destroyPlayer()
   const video = videoRef.value
   playing.value = false
-  if (!video || !flvjs.isSupported()) return
+  demoStage.value = false
 
   const streamUrl = room.value.status === 'LIVING'
     ? `${String(getFlvPrefix()).replace(/\/$/, '')}/${room.value.streamKey || roomId}`
     : (room.value.replayUrl || '')
-  if (!streamUrl) return
+  if (!video || !flvjs.isSupported() || !streamUrl) {
+    startDemoStage()
+    return
+  }
 
   try {
     player = flvjs.createPlayer({
@@ -178,12 +333,14 @@ const setupPlayer = () => {
       url: streamUrl,
       isLive: room.value.status === 'LIVING'
     })
+    video.addEventListener('canplay', onVideoCanPlay)
+    player.on(flvjs.Events.ERROR, fallbackToDemoStage)
     player.attachMediaElement(video)
     player.load()
-    player.play().catch(() => {})
-    playing.value = true
+    player.play().catch(fallbackToDemoStage)
+    demoTimer = setTimeout(fallbackToDemoStage, 1800)
   } catch (error) {
-    playing.value = false
+    fallbackToDemoStage()
   }
 }
 
@@ -337,12 +494,10 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  stopDemoStage()
   if (reconnectTimer) clearTimeout(reconnectTimer)
   if (ws) ws.close()
-  if (player) {
-    try { player.destroy() } catch (e) { /* ignore */ }
-    player = null
-  }
+  destroyPlayer()
 })
 </script>
 
@@ -357,6 +512,15 @@ onBeforeUnmount(() => {
   justify-content: center;
 }
 .player { width: 100%; max-height: 480px; }
+.player.hidden { display: none; }
+.demo-canvas { width: 100%; height: 340px; display: block; }
+.demo-badge {
+  position: absolute; top: 46px; left: 16px; display: flex; align-items: center; gap: 6px;
+  background: rgba(10, 16, 38, 0.72); color: #dbeafe; font-size: 12px;
+  padding: 4px 10px; border-radius: 5px; border: 1px solid rgba(97, 218, 251, 0.35);
+}
+.demo-badge .el-button { min-height: 24px; padding: 0 4px; color: #8ecff8; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: #f43f5e; display: inline-block; }
 .player-placeholder { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #8a94a6; font-size: 13px; }
 .player-placeholder .el-icon { font-size: 42px; }
 .room-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 10px; flex-wrap: wrap; }
@@ -372,6 +536,7 @@ onBeforeUnmount(() => {
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 768px) {
   .player-wrap { min-height: 210px; }
+  .demo-canvas { height: 210px; }
   .danmu-list { height: 220px; }
 }
 </style>
