@@ -248,16 +248,16 @@ CREATE TABLE IF NOT EXISTS favorite_video (
 -- 演示直播间数据：stream_key 以 bili: 开头时，前端自动接入 B 站官方直播嵌入播放器
 INSERT INTO live_room (anchor_id, title, category_id, cover, stream_key, status, notice, viewer_count, like_count, audit_status, create_time, update_time)
 SELECT 2, '德云色 14点柱神决赛', 1,
-       'https://i0.hdslb.com/bfs/live/7aa4b74b472f74b34fc601e7aa90d1f22b3ca546.jpg',
+       '/covers/lol.jpg',
        'bili:545068', 'LIVING', '真实直播源 · B站 @老实憨厚的笑笑', 514916, 66, 'APPROVED', NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM live_room WHERE id = 1);
 INSERT INTO live_room (anchor_id, title, category_id, cover, stream_key, status, notice, viewer_count, like_count, audit_status, create_time, update_time)
 SELECT 2, '从0开始的原神生活之水仙十字【冲265】', 2,
-       'https://i0.hdslb.com/bfs/live/new_room_cover/166f2d266b181d17b62c30cfb5aed2836a4db7d7.jpg',
+       '/covers/genshin.jpg',
        'bili:21263282', 'LIVING', '真实直播源 · B站 @Yommyko', 156496, 23, 'APPROVED', NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM live_room WHERE id = 2);
 INSERT INTO live_room (anchor_id, title, category_id, cover, stream_key, status, notice, viewer_count, like_count, audit_status, create_time, update_time)
 SELECT 2, '国服露娜高胜率带粉上车', 4,
-       'https://i0.hdslb.com/bfs/live/new_room_cover/993804c2fff2db80c4f3490156027620472f449e.jpg',
+       '/covers/hok.jpg',
        'bili:27245513', 'LIVING', '真实直播源 · B站 @是鹿Lu吖', 70896, 18, 'APPROVED', NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM live_room WHERE id = 3);

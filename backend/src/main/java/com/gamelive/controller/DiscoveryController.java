@@ -111,6 +111,7 @@ public class DiscoveryController {
         if (title == null || title.length() < 4) return false;
         if (title.contains("%e") || title.contains("%E")) return false;
         if (title.matches("[0-9a-fA-F-]{16,}")) return false;
+        if (title.matches(".*(新闻|治理|红线|通报|央视|新华社|被处理|不良|低俗).*")) return false;
         int chinese = 0;
         for (char c : title.toCharArray()) {
             if (c >= 0x4e00 && c <= 0x9fff) chinese++;
