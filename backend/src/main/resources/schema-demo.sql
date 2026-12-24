@@ -217,10 +217,47 @@ CREATE TABLE IF NOT EXISTS notification (
 );
 
 
--- 演示直播间数据
+-- ---------------------------------------------------------------------
+-- AI 兴趣标签与视频收藏夹
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS favorite_tag (
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    tag_name    VARCHAR(50)  NOT NULL,
+    category    VARCHAR(30)  DEFAULT NULL,
+    keywords    VARCHAR(255) DEFAULT NULL,
+    create_time DATETIME     DEFAULT NULL,
+    PRIMARY KEY (id)
+);
+
+CREATE TABLE IF NOT EXISTS favorite_video (
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    bvid        VARCHAR(30)  NOT NULL,
+    title       VARCHAR(255) NOT NULL,
+    author      VARCHAR(100) DEFAULT NULL,
+    pic         VARCHAR(500) DEFAULT NULL,
+    play_count  VARCHAR(50)  DEFAULT NULL,
+    duration    VARCHAR(30)  DEFAULT NULL,
+    tags        VARCHAR(255) DEFAULT NULL,
+    keyword     VARCHAR(255) DEFAULT NULL,
+    video_url   VARCHAR(500) DEFAULT NULL,
+    source      VARCHAR(30)  DEFAULT 'BILIBILI',
+    create_time DATETIME     DEFAULT NULL,
+    PRIMARY KEY (id)
+);
+
+-- 演示直播间数据：stream_key 以 bili: 开头时，前端自动接入 B 站官方直播嵌入播放器
 INSERT INTO live_room (anchor_id, title, category_id, cover, stream_key, status, notice, viewer_count, like_count, audit_status, create_time, update_time)
-SELECT 2, '技术流主播的开播测试', 1, NULL, 'demo-key-1', 'LIVING', '欢迎来到直播间', 128, 66, 'APPROVED', NOW(), NOW()
+SELECT 2, '德云色 14点柱神决赛', 1,
+       'https://i0.hdslb.com/bfs/live/7aa4b74b472f74b34fc601e7aa90d1f22b3ca546.jpg',
+       'bili:545068', 'LIVING', '真实直播源 · B站 @老实憨厚的笑笑', 514916, 66, 'APPROVED', NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM live_room WHERE id = 1);
 INSERT INTO live_room (anchor_id, title, category_id, cover, stream_key, status, notice, viewer_count, like_count, audit_status, create_time, update_time)
-SELECT 2, '原神日常副本', 2, NULL, 'demo-key-2', 'LIVING', '摸鱼中', 56, 23, 'APPROVED', NOW(), NOW()
+SELECT 2, '从0开始的原神生活之水仙十字【冲265】', 2,
+       'https://i0.hdslb.com/bfs/live/new_room_cover/166f2d266b181d17b62c30cfb5aed2836a4db7d7.jpg',
+       'bili:21263282', 'LIVING', '真实直播源 · B站 @Yommyko', 156496, 23, 'APPROVED', NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM live_room WHERE id = 2);
+INSERT INTO live_room (anchor_id, title, category_id, cover, stream_key, status, notice, viewer_count, like_count, audit_status, create_time, update_time)
+SELECT 2, '国服露娜高胜率带粉上车', 4,
+       'https://i0.hdslb.com/bfs/live/new_room_cover/993804c2fff2db80c4f3490156027620472f449e.jpg',
+       'bili:27245513', 'LIVING', '真实直播源 · B站 @是鹿Lu吖', 70896, 18, 'APPROVED', NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM live_room WHERE id = 3);

@@ -4,17 +4,35 @@
       <!-- 播放器区域 -->
       <el-col :xs="24" :lg="17">
         <el-card>
+          <div class="source-bar">
+            <span class="source-label">真实直播源</span>
+            <el-button
+              v-for="s in BILI_LIVE_SOURCES"
+              :key="s.id"
+              size="small"
+              :type="playerMode === 'bili' && biliRoomId === String(s.roomId) ? 'primary' : 'default'"
+              @click="selectBiliSource(s)"
+            >{{ s.game }}</el-button>
+            <el-button size="small" text @click="switchToOwn">自播 FLV / 演示</el-button>
+          </div>
           <div class="player-wrap">
-            <video ref="videoRef" class="player" :class="{ hidden: demoStage }" controls autoplay playsinline muted></video>
+            <video v-show="!demoStage" ref="videoRef" class="player" controls autoplay playsinline muted></video>
             <canvas v-show="demoStage" ref="demoCanvasRef" class="demo-canvas"></canvas>
             <div v-if="demoStage" class="demo-badge">
               <span class="live-dot"></span> 演示画面 · 无需 OBS 推流
-              <el-button size="small" text @click="setupPlayer">重连直播流</el-button>
+              <el-button size="small" text @click="reconnect">重连直播流</el-button>
             </div>
-            <div v-if="!playing && !demoStage" class="player-placeholder">
+            <div v-if="!playing && !demoStage && !connecting" class="player-placeholder">
               <el-icon><VideoCamera /></el-icon>
-              <span>正在连接直播流…</span>
+              <span>点击「重连直播流」或切换上方真实直播源</span>
             </div>
+          </div>
+          <div class="source-note">
+            <span v-if="playerMode === 'bili'">
+              正在播放 B 站官方实时直播流（课程作业演示用，未转存内容）· 当前源：{{ activeSourceLabel }}
+            </span>
+            <span v-else>正在播放本项目自播 RTMP/HTTP-FLV 流（无推流时自动显示演示画面）</span>
+            <el-button size="small" text type="primary" @click="reconnect">刷新直播源</el-button>
           </div>
           <div class="room-head">
             <h2>{{ room.title || '直播间' }}</h2>
@@ -27,7 +45,7 @@
 
           <div class="room-actions">
             <el-button :type="liked ? 'danger' : 'default'" @click="sendLike">
-              <el-icon><ThumbUp /></el-icon> {{ liked ? '已点赞' : '点赞' }}
+              <el-icon><GoodsFilled /></el-icon> {{ liked ? '已点赞' : '点赞' }}
             </el-button>
             <el-button @click="router.push('/ranking')"><el-icon><Trophy /></el-icon> 礼物榜</el-button>
             <el-button v-if="isLoggedIn && room.anchorId !== userStore.userId" @click="toggleFollow">
@@ -100,6 +118,7 @@ import {
   createReport
 } from '@/api/interaction'
 import { getFlvPrefix, getWsBaseUrl } from '@/config'
+import { BILI_LIVE_SOURCES, parseBiliRoomId } from '@/config/liveSources'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
@@ -127,6 +146,61 @@ const videoRef = ref(null)
 const danmuListRef = ref(null)
 const demoCanvasRef = ref(null)
 const demoStage = ref(false)
+const playerMode = ref('bili')
+const biliRoomId = ref('')
+const connecting = ref(false)
+const activeSourceLabel = computed(() => {
+  const found = BILI_LIVE_SOURCES.find((s) => String(s.roomId) === String(biliRoomId.value))
+  return found ? `${found.game} · ${found.anchor}` : `B站房间 ${biliRoomId.value}`
+})
+
+const selectBiliSource = (source) => {
+  biliRoomId.value = String(source.roomId)
+  playerMode.value = 'bili'
+  playBiliStream(source.roomId)
+}
+
+const switchToOwn = () => {
+  playerMode.value = 'own'
+  setupPlayer()
+}
+
+const reconnect = () => {
+  if (playerMode.value === 'bili' && biliRoomId.value) {
+    playBiliStream(biliRoomId.value)
+  } else {
+    setupPlayer()
+  }
+}
+
+/** 通过后端同源代理播放 B 站官方 HTTP-FLV 直播流（无跨域与防盗链问题） */
+const playBiliStream = async (roomNo) => {
+  stopDemoStage()
+  destroyPlayer()
+  playing.value = false
+  demoStage.value = false
+  connecting.value = true
+  try {
+    const url = `${String(getApiBaseUrl()).replace(/\/$/, '')}/live/bili-stream?roomId=${encodeURIComponent(roomNo)}`
+    const video = videoRef.value
+    if (!video || !flvjs.isSupported()) {
+      startDemoStage()
+      return
+    }
+    player = flvjs.createPlayer({ type: 'flv', url, isLive: true })
+    video.addEventListener('canplay', onVideoCanPlay)
+    video.addEventListener('playing', onVideoCanPlay)
+    player.on(flvjs.Events.ERROR, fallbackToDemoStage)
+    player.attachMediaElement(video)
+    player.load()
+    player.play().catch(() => {})
+    demoTimer = setTimeout(fallbackToDemoStage, 12000)
+  } catch (error) {
+    startDemoStage()
+  } finally {
+    connecting.value = false
+  }
+}
 let player = null
 let ws = null
 let reconnectTimer = null
@@ -144,7 +218,15 @@ const loadRoom = async () => {
   try {
     room.value = await getRoom(roomId) || {}
     await Promise.all([loadDanmuHistory(), loadLiked()])
-    setupPlayer()
+    const externalId = parseBiliRoomId(room.value.streamKey)
+    if (externalId) {
+      biliRoomId.value = externalId
+      playerMode.value = 'bili'
+      await playBiliStream(externalId)
+    } else {
+      playerMode.value = 'own'
+      setupPlayer()
+    }
     if (isLoggedIn.value) {
       await recordHistory(roomId).catch(() => {})
     }
@@ -313,11 +395,13 @@ const drawDemoFrame = () => {
 
 /** 优先播放 RTMP 对应的 HTTP-FLV 流；无流或连接失败时自动切到演示画面 */
 const setupPlayer = () => {
+  playerMode.value = 'own'
   stopDemoStage()
   destroyPlayer()
   const video = videoRef.value
   playing.value = false
   demoStage.value = false
+  connecting.value = false
 
   const streamUrl = room.value.status === 'LIVING'
     ? `${String(getFlvPrefix()).replace(/\/$/, '')}/${room.value.streamKey || roomId}`
@@ -502,6 +586,9 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.source-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.source-label { font-size: 13px; color: #606266; margin-right: 2px; }
+.source-note { font-size: 12px; color: #909399; margin-top: 8px; }
 .player-wrap {
   position: relative;
   background: #000;
@@ -510,9 +597,9 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 .player { width: 100%; max-height: 480px; }
-.player.hidden { display: none; }
 .demo-canvas { width: 100%; height: 340px; display: block; }
 .demo-badge {
   position: absolute; top: 46px; left: 16px; display: flex; align-items: center; gap: 6px;

@@ -7,6 +7,7 @@
       </div>
       <el-menu mode="horizontal" :ellipsis="false" router :default-active="$route.path" class="nav-menu">
         <el-menu-item index="/">直播首页</el-menu-item>
+        <el-menu-item index="/discovery">AI 兴趣收藏</el-menu-item>
         <el-menu-item index="/follows">我的关注</el-menu-item>
         <el-menu-item index="/anchor">主播开播</el-menu-item>
         <el-menu-item index="/admin">管理后台</el-menu-item>
@@ -54,6 +55,7 @@ const userStore = useUserStore()
 
 const tabs = [
   { path: '/', label: '首页', icon: 'House' },
+  { path: '/discovery', label: 'AI收藏', icon: 'MagicStick' },
   { path: '/follows', label: '关注', icon: 'Star' },
   { path: '/anchor', label: '开播', icon: 'VideoCamera' },
   { path: '/notifications', label: '消息', icon: 'Bell' },

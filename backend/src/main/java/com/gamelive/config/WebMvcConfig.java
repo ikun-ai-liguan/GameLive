@@ -19,6 +19,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/**")
                 .excludePathPatterns("/auth/**", "/error", "/error/**", "/actuator/**",
-                        "/ws/**", "/swagger-ui/**", "/v3/api-docs/**");
+                        "/ws/**", "/swagger-ui/**", "/v3/api-docs/**", "/live/bili-playurl",
+                        "/live/bili-stream", "/discovery/**");
     }
 }
