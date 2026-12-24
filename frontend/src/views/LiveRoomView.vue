@@ -117,7 +117,7 @@ import {
   recordHistory,
   createReport
 } from '@/api/interaction'
-import { getFlvPrefix, getWsBaseUrl } from '@/config'
+import { getApiBaseUrl, getFlvPrefix, getWsBaseUrl } from '@/config'
 import { BILI_LIVE_SOURCES, parseBiliRoomId } from '@/config/liveSources'
 import { useUserStore } from '@/stores/user'
 
