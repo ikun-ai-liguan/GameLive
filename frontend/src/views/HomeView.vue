@@ -85,7 +85,7 @@
         type="success"
         :closable="false"
         show-icon
-        title="手机连上同一个宿舍 WiFi 后扫码即可打开，无需在设置页修改服务器地址"
+        title="手机连上和电脑同一个 WiFi 后扫码即可打开，无需在设置页修改服务器地址"
       />
     </el-dialog>
   </div>
@@ -97,7 +97,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import QRCode from 'qrcode'
 import { listRooms, listCategories } from '@/api/live'
-import { getShareUrl } from '@/config'
+import { getShareUrlAsync } from '@/config'
 
 const router = useRouter()
 const qrVisible = ref(false)
@@ -105,7 +105,7 @@ const qrDataUrl = ref('')
 const shareUrl = ref('')
 
 const openQr = async () => {
-  shareUrl.value = getShareUrl()
+  shareUrl.value = await getShareUrlAsync()
   qrVisible.value = true
   try {
     qrDataUrl.value = await QRCode.toDataURL(shareUrl.value, {

@@ -59,6 +59,30 @@ export const getShareUrl = () => {
   return window.location.origin + '/'
 }
 
+/**
+ * 手机扫码专用地址：电脑以 localhost 打开时，手机上的 localhost 指向手机自身，
+ * 所以向后端查询本机局域网 IP 并替换，保证手机扫码即可打开。
+ */
+export const getShareUrlAsync = async () => {
+  if (typeof window === 'undefined') return ''
+  const origin = window.location.origin
+  if (!isLocalHost(window.location.hostname)) return origin + '/'
+  try {
+    const response = await fetch(`${getApiBaseUrl()}/system/lan-ip`, { cache: 'no-store' })
+    if (response.ok) {
+      const result = await response.json()
+      const ip = result?.data?.ip
+      if (ip && /^\d+(\.\d+){3}$/.test(ip)) {
+        const port = window.location.port ? `:${window.location.port}` : ''
+        return `${window.location.protocol}//${ip}${port}/`
+      }
+    }
+  } catch (error) {
+    // 后端不可用时回退到当前地址
+  }
+  return origin + '/'
+}
+
 const readOverride = () => {
   try {
     return normalize(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'))

@@ -20,6 +20,6 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .addPathPatterns("/**")
                 .excludePathPatterns("/auth/**", "/error", "/error/**", "/actuator/**",
                         "/ws/**", "/swagger-ui/**", "/v3/api-docs/**", "/live/bili-playurl",
-                        "/live/bili-stream", "/discovery/**");
+                        "/live/bili-stream", "/discovery/**", "/system/lan-ip");
     }
 }

@@ -87,7 +87,7 @@
         <el-card v-for="v in shownVideos" :key="v.bvid || v.id" class="video-card" shadow="hover">
           <a :href="v.videoUrl || v.video_url" target="_blank" rel="noopener noreferrer" class="cover-link">
             <div class="cover">
-              <img :src="v.pic" :alt="v.title" loading="lazy" />
+              <img :src="v.pic" :alt="v.title" loading="lazy" @error="e => e.target.style.display = 'none'" />
               <span v-if="v.duration" class="duration">{{ v.duration }}</span>
             </div>
             <div class="video-title">{{ v.title }}</div>
@@ -289,7 +289,7 @@ onMounted(() => loadFavorites())
 .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
 .video-card { overflow: hidden; }
 .cover-link { text-decoration: none; color: inherit; }
-.cover { position: relative; height: 130px; background: #111827; border-radius: 6px; overflow: hidden; }
+.cover { position: relative; height: 130px; background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 100%); border-radius: 6px; overflow: hidden; }
 .cover img { width: 100%; height: 100%; object-fit: cover; }
 .duration { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.7); color: #fff; font-size: 11px; padding: 1px 5px; border-radius: 3px; }
 .video-title { margin-top: 8px; font-size: 13px; font-weight: 600; line-height: 1.45; height: 38px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
